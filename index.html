@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>都道府県形クイズ — アプリ工場 #252</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Yu Gothic", sans-serif; }
+  .fade-in { animation: fadeIn 0.4s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .pref-svg { transition: transform 0.3s; }
+  .pref-svg:hover { transform: scale(1.04); }
+  .opt-btn { transition: all 0.2s; }
+  .opt-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 16px rgba(0,0,0,0.1); }
+  .opt-btn.correct { background: #10b981 !important; color: white !important; border-color: #10b981 !important; }
+  .opt-btn.wrong { background: #ef4444 !important; color: white !important; border-color: #ef4444 !important; }
+  :focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+</style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 min-h-screen">
+
+<header class="bg-gradient-to-r from-blue-600 via-cyan-600 to-teal-600 text-white shadow-xl">
+  <div class="max-w-4xl mx-auto px-6 py-8">
+    <span class="inline-block bg-white/25 backdrop-blur-sm px-3 py-1 rounded-full text-sm font-bold mb-3">🏭 アプリ工場 #252</span>
+    <h1 class="text-4xl font-bold mb-2">🗾 都道府県形クイズ</h1>
+    <p class="text-cyan-50">シルエットから都道府県を当てよう。47全制覇を目指して！</p>
+  </div>
+</header>
+
+<main class="max-w-4xl mx-auto px-6 py-8 space-y-6">
+
+  <section id="setup" class="bg-white rounded-2xl shadow-lg p-6 fade-in">
+    <h2 class="text-xl font-bold mb-4 text-gray-800">🎯 出題設定</h2>
+    <div class="mb-4">
+      <label class="block text-sm font-bold mb-2 text-gray-700">地方絞り込み</label>
+      <select id="regionSel" aria-label="地方選択" class="w-full px-4 py-2 rounded-lg border-2 border-gray-200 focus:border-blue-500">
+        <option value="all">全国（47都道府県）</option>
+        <option value="hokkaido">北海道</option>
+        <option value="tohoku">東北 (6県)</option>
+        <option value="kanto">関東 (7都県)</option>
+        <option value="chubu">中部 (9県)</option>
+        <option value="kinki">近畿 (7府県)</option>
+        <option value="chugoku">中国 (5県)</option>
+        <option value="shikoku">四国 (4県)</option>
+        <option value="kyushu">九州・沖縄 (8県)</option>
+      </select>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button id="startBtn" class="px-6 py-3 rounded-full bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-bold shadow-lg hover:scale-105 transition" aria-label="20問セット開始">🎲 20問セット開始</button>
+      <button id="reviewBtn" class="px-6 py-3 rounded-full bg-orange-500 text-white font-bold hover:bg-orange-600" aria-label="間違えた問題を復習">📚 復習モード (<span id="missCount">0</span>件)</button>
+    </div>
+    <div class="mt-4 text-sm text-gray-600">
+      🏆 ベストスコア: <span id="bestScore" class="font-bold text-blue-600">-</span> / 20
+    </div>
+  </section>
+
+  <section id="game" class="hidden bg-white rounded-2xl shadow-lg p-6 fade-in">
+    <div class="flex justify-between items-center mb-4 text-sm text-gray-600">
+      <span>問題 <span id="qNum" class="font-bold text-blue-600">1</span> / <span id="qTotal">20</span></span>
+      <span>正解 <span id="qCorrect" class="font-bold text-green-600">0</span></span>
+    </div>
+    <div class="flex justify-center mb-6 bg-gradient-to-br from-blue-50 to-cyan-50 rounded-xl p-4">
+      <svg id="prefSvg" class="pref-svg" viewBox="0 0 200 200" width="240" height="240" aria-label="都道府県シルエット">
+        <path id="prefPath" fill="#1e40af" stroke="#1e3a8a" stroke-width="1.5"/>
+      </svg>
+    </div>
+    <div id="options" class="grid grid-cols-2 gap-3" role="group" aria-label="4択選択肢"></div>
+    <div id="feedback" class="mt-4 text-center min-h-[2rem]" role="status" aria-live="polite"></div>
+    <div class="mt-4 text-right">
+      <button id="nextBtn" class="hidden px-5 py-2 rounded-full bg-blue-600 text-white font-bold hover:bg-blue-700" aria-label="次の問題">次へ ▶</button>
+    </div>
+  </section>
+
+  <section id="result" class="hidden bg-white rounded-2xl shadow-lg p-6 fade-in text-center">
+    <h2 class="text-3xl font-bold mb-4">🏆 結果発表</h2>
+    <div class="text-6xl font-bold text-blue-600 mb-2"><span id="finalScore">0</span> / 20</div>
+    <p id="finalComment" class="text-lg text-gray-700 mb-4"></p>
+    <div class="flex justify-center gap-2 flex-wrap">
+      <button id="retryBtn" class="px-6 py-3 rounded-full bg-blue-600 text-white font-bold hover:bg-blue-700" aria-label="もう一度">🔁 もう一度</button>
+      <button id="backBtn" class="px-6 py-3 rounded-full bg-gray-200 text-gray-700 font-bold hover:bg-gray-300" aria-label="設定に戻る">⚙️ 設定に戻る</button>
+    </div>
+  </section>
+</main>
+
+<footer class="text-center text-gray-500 text-sm py-6">🏭 アプリ工場 #252 / MIT License</footer>
+
+<script>
+const KEY = 'app-factory-prefecture-shape-quiz-v1';
+
+// 簡略化シルエット（200x200 viewBox・絵的特徴を捉えた多角形）
+// 各都道府県を 8-16 頂点程度の polygon で表現
+const PREFS = [
+  // 北海道
+  { id: 'hokkaido', name: '北海道', region: 'hokkaido', path: 'M50,40 L160,30 L175,55 L165,90 L130,100 L150,140 L120,170 L80,165 L60,140 L40,110 L50,80 Z' },
+  // 東北
+  { id: 'aomori', name: '青森県', region: 'tohoku', path: 'M55,50 L140,50 L150,75 L120,85 L130,110 L100,100 L70,110 L50,90 Z' },
+  { id: 'iwate', name: '岩手県', region: 'tohoku', path: 'M70,40 L130,35 L150,80 L155,140 L130,170 L100,160 L80,130 L65,90 Z' },
+  { id: 'miyagi', name: '宮城県', region: 'tohoku', path: 'M60,50 L140,55 L155,90 L150,140 L120,160 L90,140 L70,110 L55,80 Z' },
+  { id: 'akita', name: '秋田県', region: 'tohoku', path: 'M55,40 L140,45 L150,90 L130,140 L100,160 L75,140 L60,90 Z' },
+  { id: 'yamagata', name: '山形県', region: 'tohoku', path: 'M70,40 L130,50 L150,100 L135,150 L105,165 L75,140 L60,90 Z' },
+  { id: 'fukushima', name: '福島県', region: 'tohoku', path: 'M40,80 L170,70 L175,110 L150,135 L100,140 L50,130 L35,105 Z' },
+  // 関東
+  { id: 'ibaraki', name: '茨城県', region: 'kanto', path: 'M80,40 L130,50 L150,110 L130,160 L100,165 L80,140 L75,90 Z' },
+  { id: 'tochigi', name: '栃木県', region: 'kanto', path: 'M60,50 L140,55 L155,110 L130,150 L80,150 L55,110 Z' },
+  { id: 'gunma', name: '群馬県', region: 'kanto', path: 'M50,60 L140,50 L160,90 L130,140 L90,150 L60,120 L40,90 Z' },
+  { id: 'saitama', name: '埼玉県', region: 'kanto', path: 'M40,90 L170,80 L175,110 L140,125 L80,125 L40,115 Z' },
+  { id: 'chiba', name: '千葉県', region: 'kanto', path: 'M90,40 L140,60 L155,100 L140,160 L110,175 L90,150 L80,110 L85,70 Z' },
+  { id: 'tokyo', name: '東京都', region: 'kanto', path: 'M30,95 L170,90 L175,115 L140,120 L60,118 L30,110 Z' },
+  { id: 'kanagawa', name: '神奈川県', region: 'kanto', path: 'M50,80 L150,75 L165,110 L140,140 L80,145 L45,115 Z' },
+  // 中部
+  { id: 'niigata', name: '新潟県', region: 'chubu', path: 'M40,40 L80,30 L140,90 L170,150 L150,170 L100,140 L60,90 Z' },
+  { id: 'toyama', name: '富山県', region: 'chubu', path: 'M50,60 L140,55 L160,100 L130,140 L80,140 L50,110 Z' },
+  { id: 'ishikawa', name: '石川県', region: 'chubu', path: 'M90,30 L110,40 L120,90 L130,140 L115,170 L100,150 L95,100 L85,70 Z' },
+  { id: 'fukui', name: '福井県', region: 'chubu', path: 'M40,70 L150,80 L160,110 L130,135 L70,130 L40,100 Z' },
+  { id: 'yamanashi', name: '山梨県', region: 'chubu', path: 'M50,60 L140,55 L165,100 L130,150 L80,145 L50,110 Z' },
+  { id: 'nagano', name: '長野県', region: 'chubu', path: 'M80,30 L120,40 L140,90 L150,140 L120,175 L90,160 L70,120 L65,80 Z' },
+  { id: 'gifu', name: '岐阜県', region: 'chubu', path: 'M50,40 L140,50 L160,100 L130,150 L80,160 L50,120 L40,80 Z' },
+  { id: 'shizuoka', name: '静岡県', region: 'chubu', path: 'M30,80 L170,70 L175,110 L140,135 L60,135 L30,110 Z' },
+  { id: 'aichi', name: '愛知県', region: 'chubu', path: 'M40,70 L160,75 L170,110 L140,140 L100,160 L70,140 L40,110 Z' },
+  // 近畿
+  { id: 'mie', name: '三重県', region: 'kinki', path: 'M80,30 L110,40 L120,80 L140,140 L120,175 L90,160 L80,120 L75,70 Z' },
+  { id: 'shiga', name: '滋賀県', region: 'kinki', path: 'M70,50 L130,55 L140,90 L130,140 L100,165 L75,140 L65,90 Z' },
+  { id: 'kyoto', name: '京都府', region: 'kinki', path: 'M60,50 L140,45 L160,100 L140,140 L110,160 L80,140 L60,100 Z' },
+  { id: 'osaka', name: '大阪府', region: 'kinki', path: 'M80,40 L120,50 L135,100 L130,150 L100,165 L80,140 L75,90 Z' },
+  { id: 'hyogo', name: '兵庫県', region: 'kinki', path: 'M50,50 L150,55 L165,100 L150,140 L120,170 L80,160 L50,130 L40,90 Z' },
+  { id: 'nara', name: '奈良県', region: 'kinki', path: 'M70,40 L130,45 L140,90 L130,140 L110,170 L85,150 L70,100 Z' },
+  { id: 'wakayama', name: '和歌山県', region: 'kinki', path: 'M60,40 L140,50 L160,90 L150,130 L120,160 L90,150 L70,120 L55,80 Z' },
+  // 中国
+  { id: 'tottori', name: '鳥取県', region: 'chugoku', path: 'M30,80 L170,70 L175,105 L140,120 L60,120 L30,105 Z' },
+  { id: 'shimane', name: '島根県', region: 'chugoku', path: 'M30,70 L170,90 L175,115 L100,130 L40,110 L25,90 Z' },
+  { id: 'okayama', name: '岡山県', region: 'chugoku', path: 'M50,50 L150,55 L160,100 L140,140 L100,160 L70,140 L50,110 Z' },
+  { id: 'hiroshima', name: '広島県', region: 'chugoku', path: 'M40,60 L160,65 L170,110 L140,150 L100,165 L60,140 L40,100 Z' },
+  { id: 'yamaguchi', name: '山口県', region: 'chugoku', path: 'M40,70 L160,75 L175,110 L140,140 L80,150 L50,130 L30,100 Z' },
+  // 四国
+  { id: 'tokushima', name: '徳島県', region: 'shikoku', path: 'M50,60 L150,65 L160,110 L130,140 L90,150 L55,120 Z' },
+  { id: 'kagawa', name: '香川県', region: 'shikoku', path: 'M40,80 L170,85 L165,115 L100,125 L40,110 Z' },
+  { id: 'ehime', name: '愛媛県', region: 'shikoku', path: 'M40,60 L130,50 L160,80 L150,130 L110,165 L70,150 L40,110 Z' },
+  { id: 'kochi', name: '高知県', region: 'shikoku', path: 'M30,70 L170,80 L175,110 L140,135 L100,150 L50,130 L30,100 Z' },
+  // 九州・沖縄
+  { id: 'fukuoka', name: '福岡県', region: 'kyushu', path: 'M50,40 L140,50 L160,90 L140,140 L100,160 L70,140 L40,90 Z' },
+  { id: 'saga', name: '佐賀県', region: 'kyushu', path: 'M50,60 L140,55 L155,90 L140,130 L100,150 L65,130 L50,90 Z' },
+  { id: 'nagasaki', name: '長崎県', region: 'kyushu', path: 'M40,40 L100,30 L130,70 L140,130 L120,170 L90,150 L70,110 L50,80 Z' },
+  { id: 'kumamoto', name: '熊本県', region: 'kyushu', path: 'M50,50 L140,55 L160,100 L150,150 L110,170 L80,150 L55,110 Z' },
+  { id: 'oita', name: '大分県', region: 'kyushu', path: 'M50,50 L140,55 L165,100 L140,140 L100,160 L70,140 L50,100 Z' },
+  { id: 'miyazaki', name: '宮崎県', region: 'kyushu', path: 'M60,40 L120,50 L140,90 L150,150 L130,175 L95,160 L70,120 L55,80 Z' },
+  { id: 'kagoshima', name: '鹿児島県', region: 'kyushu', path: 'M40,40 L100,30 L130,70 L150,130 L120,170 L90,150 L60,110 L30,80 Z' },
+  { id: 'okinawa', name: '沖縄県', region: 'kyushu', path: 'M30,90 L80,80 L110,100 L150,110 L165,130 L130,135 L80,125 L30,115 Z' },
+];
+
+let state = load();
+let session = null; // { questions, idx, correct, mode }
+
+function load() {
+  try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch(e) {}
+  return { bestScore: null, missed: [] };
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+function filterPrefs(region) {
+  if (region === 'all') return PREFS.slice();
+  return PREFS.filter(p => p.region === region);
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function startSession(mode) {
+  const region = document.getElementById('regionSel').value;
+  let pool;
+  if (mode === 'review') {
+    if (state.missed.length === 0) { alert('復習する問題がまだありません'); return; }
+    pool = PREFS.filter(p => state.missed.includes(p.id));
+  } else {
+    pool = filterPrefs(region);
+  }
+  const n = Math.min(20, pool.length);
+  const questions = shuffle(pool).slice(0, n).map(p => {
+    // 4-choice: include correct + 3 distractors from full prefs (avoid same name)
+    const distractors = shuffle(PREFS.filter(x => x.id !== p.id)).slice(0, 3);
+    const options = shuffle([p, ...distractors]);
+    return { pref: p, options };
+  });
+  session = { questions, idx: 0, correct: 0, mode };
+  document.getElementById('setup').classList.add('hidden');
+  document.getElementById('result').classList.add('hidden');
+  document.getElementById('game').classList.remove('hidden');
+  document.getElementById('qTotal').textContent = n;
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = session.questions[session.idx];
+  document.getElementById('qNum').textContent = session.idx + 1;
+  document.getElementById('qCorrect').textContent = session.correct;
+  document.getElementById('prefPath').setAttribute('d', q.pref.path);
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('feedback').className = 'mt-4 text-center min-h-[2rem]';
+  document.getElementById('nextBtn').classList.add('hidden');
+  const opts = document.getElementById('options');
+  opts.innerHTML = '';
+  q.options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'opt-btn px-4 py-3 rounded-xl bg-white border-2 border-blue-200 text-blue-900 font-bold hover:border-blue-500';
+    btn.textContent = opt.name;
+    btn.setAttribute('aria-label', `回答候補 ${opt.name}`);
+    btn.addEventListener('click', () => answer(opt.id, btn));
+    opts.appendChild(btn);
+  });
+}
+
+function answer(id, btn) {
+  const q = session.questions[session.idx];
+  const correct = id === q.pref.id;
+  Array.from(document.getElementById('options').children).forEach(b => {
+    b.disabled = true;
+    if (b.textContent === q.pref.name) b.classList.add('correct');
+  });
+  if (correct) {
+    session.correct += 1;
+    document.getElementById('feedback').textContent = `🎉 正解！ ${q.pref.name}`;
+    document.getElementById('feedback').classList.add('text-green-600', 'font-bold');
+    // remove from missed if present
+    state.missed = state.missed.filter(m => m !== q.pref.id);
+  } else {
+    btn.classList.add('wrong');
+    document.getElementById('feedback').textContent = `❌ 正解は ${q.pref.name}`;
+    document.getElementById('feedback').classList.add('text-red-600', 'font-bold');
+    if (!state.missed.includes(q.pref.id)) state.missed.push(q.pref.id);
+  }
+  save();
+  document.getElementById('missCount').textContent = state.missed.length;
+  document.getElementById('qCorrect').textContent = session.correct;
+  document.getElementById('nextBtn').classList.remove('hidden');
+  document.getElementById('nextBtn').focus();
+}
+
+function nextQuestion() {
+  if (session.idx + 1 >= session.questions.length) {
+    finishSession();
+    return;
+  }
+  session.idx += 1;
+  renderQuestion();
+}
+
+function finishSession() {
+  document.getElementById('game').classList.add('hidden');
+  document.getElementById('result').classList.remove('hidden');
+  document.getElementById('finalScore').textContent = session.correct;
+  const total = session.questions.length;
+  // Best score: 20問固定でのみ更新
+  if (total === 20) {
+    if (state.bestScore == null || session.correct > state.bestScore) {
+      state.bestScore = session.correct;
+      save();
+    }
+  }
+  const pct = session.correct / total;
+  let comment = '';
+  if (pct === 1) comment = '🏆 全問正解！完璧！';
+  else if (pct >= 0.8) comment = '✨ 素晴らしい！';
+  else if (pct >= 0.6) comment = '👍 まずまず、もう少し！';
+  else if (pct >= 0.4) comment = '📖 復習で伸ばそう';
+  else comment = '💪 これからこれから！';
+  document.getElementById('finalComment').textContent = comment;
+  renderBestScore();
+}
+
+function renderBestScore() {
+  document.getElementById('bestScore').textContent = state.bestScore == null ? '-' : state.bestScore;
+  document.getElementById('missCount').textContent = state.missed.length;
+}
+
+document.getElementById('startBtn').addEventListener('click', () => startSession('normal'));
+document.getElementById('reviewBtn').addEventListener('click', () => startSession('review'));
+document.getElementById('nextBtn').addEventListener('click', nextQuestion);
+document.getElementById('retryBtn').addEventListener('click', () => startSession(session.mode));
+document.getElementById('backBtn').addEventListener('click', () => {
+  document.getElementById('result').classList.add('hidden');
+  document.getElementById('setup').classList.remove('hidden');
+  renderBestScore();
+});
+
+renderBestScore();
+</script>
+</body>
+</html>
